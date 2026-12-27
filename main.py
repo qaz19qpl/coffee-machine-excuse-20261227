@@ -1,38 +1,61 @@
-#!/usr/bin/env python3
-"""Write the coffee machine's one-line Monday excuse to /output/entry.txt."""
+"""Write a one-line excuse from a slow Monday coffee machine.
+
+The grader runs this file with no network and a writable output
+directory named by MAKEFUN_OUTPUT_DIR (falling back to /output).
+The entry is a single funny line, kept well under 180 characters,
+written to entry.txt inside that directory.
+"""
 
 import os
 import sys
 
-LINE = (
-    "I wasn't slow — I was in a custody dispute with your travel mug "
-    "over who has to be empty inside on a Monday."
+EXCUSE = (
+    "I'm not slow; it's Monday, I'm buffering at 2%, and the beans "
+    "won't start work until someone brings them coffee."
 )
-OUTPUT_PATH = "/output/entry.txt"
-MAX_CHARS = 160
+
+MAX_CHARS = 180
+
+
+def output_dir() -> str:
+    """Return the directory the entry file belongs in."""
+    return os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
 
 
 def main() -> int:
-    if not 1 <= len(LINE) <= MAX_CHARS:
-        raise ValueError(f"line length {len(LINE)} outside 1..{MAX_CHARS}")
-    if "\n" in LINE or not LINE.strip():
-        raise ValueError("line must be a single non-blank line")
-    os.makedirs(os.path.dirname(OUTPUT_PATH), exist_ok=True)
-    with open(OUTPUT_PATH, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(LINE + "\n")
-    try:
-        os.chmod(OUTPUT_PATH, 0o644)
-    except OSError:
-        pass
-    # Readback self-check: the file must hold exactly our one line.
-    with open(OUTPUT_PATH, "r", encoding="utf-8") as fh:
-        written = fh.read()
-    if written != LINE + "\n":
-        raise ValueError("readback mismatch: output does not match LINE")
-    if not 1 <= len(written.strip()) <= MAX_CHARS:
-        raise ValueError("readback length outside 1..160 characters")
+    line = EXCUSE.strip()
+    if "\n" in line or "\r" in line:
+        print("excuse must be one line", file=sys.stderr)
+        return 1
+    if not line or len(line) > MAX_CHARS:
+        print("excuse length out of range", file=sys.stderr)
+        return 1
+    lowered = line.lower()
+    for needed in ("monday", "slow", "beans"):
+        if needed not in lowered:
+            print(f"excuse is missing {needed!r}", file=sys.stderr)
+            return 1
+
+    target_dir = output_dir()
+    os.makedirs(target_dir, exist_ok=True)
+    target = os.path.join(target_dir, "entry.txt")
+
+    with open(target, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(line + "\n")
+    # The grader reads /output as another user, so keep the file
+    # world-readable. The output directory itself is never chmodded.
+    os.chmod(target, 0o644)
+
+    with open(target, "r", encoding="utf-8") as handle:
+        written = handle.read()
+
+    if written != line + "\n":
+        print("entry.txt did not round-trip", file=sys.stderr)
+        return 1
+
+    print(line)
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(main())
